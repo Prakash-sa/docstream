@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docstream-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: docstream-api
+  template:
+    metadata:
+      labels:
+        app: docstream-api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/your-org/docstream-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DOCSTREAM_ENV
+              value: "prod"
+            - name: DOCSTREAM_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: docstream-secrets
+                  key: api_keys.json
+            - name: DOCSTREAM_JOB_STORE_BACKEND
+              value: "redis"
+            - name: DOCSTREAM_TASK_QUEUE_BACKEND
+              value: "kafka"
+            - name: DOCSTREAM_REDIS_URL
+              value: "redis://docstream-redis:6379/0"
+            - name: DOCSTREAM_KAFKA_BOOTSTRAP_SERVERS
+              value: "docstream-kafka:9092"
+            - name: DOCSTREAM_STORAGE_BACKEND
+              value: "s3"
+            - name: DOCSTREAM_S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: docstream-secrets
+                  key: s3_bucket
+            - name: DOCSTREAM_S3_PREFIX
+              value: "prod"
+            - name: DOCSTREAM_DATABASE_URL
+              value: "postgresql+psycopg://docstream:password@docstream-postgres:5432/docstream"
+            - name: DOCSTREAM_REGION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['topology.kubernetes.io/region']
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docstream-api
+spec:
+  selector:
+    app: docstream-api
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
