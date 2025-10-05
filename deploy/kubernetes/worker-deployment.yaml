@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docstream-worker
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: docstream-worker
+  template:
+    metadata:
+      labels:
+        app: docstream-worker
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/docstream-worker:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "docstream.workers.runner"]
+          env:
+            - name: DOCSTREAM_ENV
+              value: "prod"
+            - name: DOCSTREAM_JOB_STORE_BACKEND
+              value: "redis"
+            - name: DOCSTREAM_TASK_QUEUE_BACKEND
+              value: "kafka"
+            - name: DOCSTREAM_REDIS_URL
+              value: "redis://docstream-redis:6379/0"
+            - name: DOCSTREAM_KAFKA_BOOTSTRAP_SERVERS
+              value: "docstream-kafka:9092"
+            - name: DOCSTREAM_KAFKA_CONSUMER_GROUP
+              value: "docstream-workers"
+            - name: DOCSTREAM_STORAGE_BACKEND
+              value: "s3"
+            - name: DOCSTREAM_S3_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: docstream-secrets
+                  key: s3_bucket
+            - name: DOCSTREAM_API_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: docstream-secrets
+                  key: api_keys.json
+            - name: DOCSTREAM_REGION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['topology.kubernetes.io/region']
