@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: docstream-redis
+spec:
+  selector:
+    app: docstream-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docstream-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docstream-redis
+  template:
+    metadata:
+      labels:
+        app: docstream-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+---
+# Minimal single-broker Kafka for dev/test. Swap with managed service (Confluent, MSK, Pub/Sub Lite) in prod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: docstream-kafka
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: docstream-kafka
+  template:
+    metadata:
+      labels:
+        app: docstream-kafka
+    spec:
+      containers:
+        - name: kafka
+          image: bitnami/kafka:3.7
+          env:
+            - name: KAFKA_ENABLE_KRAFT
+              value: "yes"
+            - name: KAFKA_CFG_NODE_ID
+              value: "1"
+            - name: KAFKA_CFG_PROCESS_ROLES
+              value: "broker,controller"
+            - name: KAFKA_CFG_CONTROLLER_LISTENER_NAMES
+              value: "CONTROLLER"
+            - name: KAFKA_CFG_LISTENERS
+              value: "PLAINTEXT://:9092,CONTROLLER://:9093"
+            - name: KAFKA_CFG_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://docstream-kafka:9092"
+            - name: KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+            - name: KAFKA_CFG_CONTROLLER_QUORUM_VOTERS
+              value: "1@docstream-kafka:9093"
+          ports:
+            - containerPort: 9092
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: docstream-kafka
+spec:
+  selector:
+    app: docstream-kafka
+  ports:
+    - port: 9092
+      targetPort: 9092
